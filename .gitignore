@@ -1,0 +1,11 @@
+# Private keys and typical SSH key files. Never commit these.
+id_*
+!*.pub
+*.pem
+*.key
+ssh_host_*
+!ssh_host_*.pub
+
+__pycache__/
+*.pyc
+.DS_Store
