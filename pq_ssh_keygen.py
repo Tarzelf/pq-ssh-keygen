@@ -134,9 +134,19 @@ def find_ssh_keygen(explicit: str | None) -> tuple[str | None, list[tuple[str, s
     return None, rejected
 
 
-def too_old_message(rejected: list[tuple[str, str]]) -> str:
+def too_old_message(
+    rejected: list[tuple[str, str]],
+    *,
+    explicit: bool = False,
+    alternative: str | None = None,
+) -> str:
+    if explicit and rejected:
+        path, version = rejected[0]
+        lead = f"{path} does not support {KEY_TYPE} ({version})."
+    else:
+        lead = f"No ssh-keygen on this system supports {KEY_TYPE}."
     lines = [
-        f"No ssh-keygen on this system supports {KEY_TYPE}.",
+        lead,
         "",
         f"{REQUIRED_RELEASE} (released 2026-10-06) enabled the standard algorithm "
         f"name {PUB_TYPE}. OpenSSH 10.4 and 10.5 used the experimental name "
@@ -144,16 +154,23 @@ def too_old_message(rejected: list[tuple[str, str]]) -> str:
         "",
         "This wrapper did not generate a key.",
     ]
-    if rejected:
+    if rejected and not explicit:
         lines.append("")
         lines.append("ssh-keygen binaries that were found but are too old:")
         for path, version in rejected:
             lines.append(f"  {path}  ({version})")
-    lines.append("")
-    lines.append(
-        "Install or build OpenSSH 10.6 or newer, without replacing the system "
-        "ssh if you only need a local prefix, then rerun this command."
-    )
+    if alternative:
+        lines.append("")
+        lines.append(
+            f"A supporting ssh-keygen was found at {alternative}. "
+            "Rerun without --ssh-keygen, or pass that path."
+        )
+    else:
+        lines.append("")
+        lines.append(
+            "Install or build OpenSSH 10.6 or newer, without replacing the system "
+            "ssh if you only need a local prefix, then rerun this command."
+        )
     return "\n".join(lines)
 
 
@@ -256,7 +273,15 @@ def main(argv: list[str] | None = None) -> int:
 
     ssh_keygen, rejected = find_ssh_keygen(args.ssh_keygen)
     if ssh_keygen is None:
-        print(too_old_message(rejected), file=sys.stderr)
+        alternative = None
+        if args.ssh_keygen:
+            alternative, _ = find_ssh_keygen(None)
+        print(
+            too_old_message(
+                rejected, explicit=bool(args.ssh_keygen), alternative=alternative
+            ),
+            file=sys.stderr,
+        )
         print(file=sys.stderr)
         print_agent_block(None)
         return 1
